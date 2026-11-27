@@ -1,0 +1,3 @@
+body{font-family:-apple-system,system-ui,Helvetica,Arial,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#222;background:#fff}
+a{color:#6d2700} h1,h2{color:#6d2700} footer{margin-top:3rem;font-size:.85rem;color:#666}
+@media (prefers-color-scheme:dark){body{background:#111;color:#eee}a,h1,h2{color:#e8a27c}footer{color:#aaa}}
