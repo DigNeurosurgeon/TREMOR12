@@ -1,51 +1,25 @@
+//  TremorSample.swift
+//  TREMOR12
 //
-//  Coordinate.swift
-//  TremorDBS
-//
-//  Created by Pieter Kubben on 20-05-15.
-//  Copyright (c) 2015 DigitalNeurosurgeon.com. All rights reserved.
-//
+//  One CoreMotion device-motion sample (12 parameters plus a time stamp).
 
-import UIKit
+import Foundation
 
-class TremorSample{
-    
-    let roll, yaw, pitch: Double
-    let rotX, rotY, rotZ: Double
-    let accX, accY, accZ: Double
-    let gravX, gravY, gravZ: CGFloat
-    let datetime: NSTimeInterval
-    
-    
-    var description: String {
-        let output =    "Roll: \(roll)   Yaw: \(yaw)   Pitch: \(pitch) \n" +
-                        "RotX: \(rotX)   RotY: \(rotY)   RotZ: \(rotZ) \n" +
-                        "AccX: \(accX)   AccY: \(accY)   AccZ: \(accZ) \n" +
-                        "GravX: \(gravX)   GravY: \(gravY)   GravZ: \(gravZ)" +
-                        "Datetime: \(datetime) \n\n"
-        
-        return output
+struct TremorSample: Sendable, Equatable {
+    var roll = 0.0, yaw = 0.0, pitch = 0.0            // attitude, radians
+    var rotX = 0.0, rotY = 0.0, rotZ = 0.0            // rotation rate, rad/s
+    var accX = 0.0, accY = 0.0, accZ = 0.0            // user acceleration, g
+    var gravX = 0.0, gravY = 0.0, gravZ = 0.0         // gravity, g
+    /// Milliseconds since 1 January 2001 (reference date), as in the 2016 app and TREMOR12P.
+    var timestamp2001ms = 0.0
+
+    /// Column order of `csvRow`. NOTE: versions up to 1.1 wrote the values as roll, yaw, pitch but labelled
+    /// the columns roll, pitch, yaw (swapped labels). The order of the values is unchanged here; the header now
+    /// matches it (checked against gravity in the example data: column 4 follows the gravity-y tilt, i.e. it is pitch).
+    static let csvHeader = "timestamp2001_ms,roll,yaw,pitch,rotX,rotY,rotZ,accX,accY,accZ,gravX,gravY,gravZ\n"
+
+    var csvRow: String {
+        let v = [timestamp2001ms, roll, yaw, pitch, rotX, rotY, rotZ, accX, accY, accZ, gravX, gravY, gravZ]
+        return v.map { "\($0)" }.joined(separator: ",") + "\n"
     }
-    
-    
-    init(roll: Double = 0.0, yaw: Double = 0.0, pitch: Double = 0.0,
-         rotX: Double = 0.0, rotY: Double = 0.0, rotZ: Double = 0.0,
-         accX: Double = 0.0, accY: Double = 0.0, accZ: Double = 0.0,
-         gravX: CGFloat = 0.0, gravY: CGFloat = 0.0, gravZ: CGFloat = 0.0,
-         datetime: NSTimeInterval = NSDate().timeIntervalSinceReferenceDate) {
-        
-        self.roll = roll; self.yaw = yaw; self.pitch = pitch
-        self.rotX = rotX; self.rotY = rotY; self.rotZ = rotZ
-        self.accX = accX; self.accY = accY; self.accZ = accZ
-        self.gravX = gravX; self.gravY = gravY; self.gravZ = gravZ
-        self.datetime = datetime
-    }
-    
-    
-    func exportAsCommaSeparatedValues() -> String {
-        let csv = "\(datetime),\(roll),\(yaw),\(pitch),\(rotX),\(rotY),\(rotZ),\(accX),\(accY),\(accZ),\(gravX),\(gravY),\(gravZ)\n"
-        
-        return csv
-    }
-    
 }
