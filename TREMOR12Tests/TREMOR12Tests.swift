@@ -17,6 +17,21 @@ final class FakeMotion: CMDeviceMotion, @unchecked Sendable {
     override var timestamp: TimeInterval { 5 }
 }
 
+/// CoreMotion manager that delivers motion on the queue it is given, like the real one (the simulator has no sensor).
+final class FakeManager: CMMotionManager, @unchecked Sendable {
+    var available = true
+    var deliver = true
+    private(set) var handlerQueue: OperationQueue?
+    private var timer: Timer?
+    override var isDeviceMotionAvailable: Bool { available }
+    override func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) {
+        handlerQueue = queue
+        guard deliver else { return }
+        for _ in 0..<5 { queue.addOperation { handler(FakeMotion(), nil) } }
+    }
+    override func stopDeviceMotionUpdates() { handlerQueue?.cancelAllOperations() }
+}
+
 final class TREMOR12Tests: XCTestCase {
     func testHeaderMatchesRowOrder() {
         let cols = TremorSample.csvHeader.trimmingCharacters(in: .newlines).split(separator: ",").map(String.init)
@@ -63,5 +78,52 @@ final class TREMOR12Tests: XCTestCase {
         XCTAssertEqual(store.withLock { $0.count }, 1)
         XCTAssertEqual(store.withLock { $0[0].timestamp2001ms }, (1000 + 5) * 1000)
         XCTAssertEqual(store.withLock { $0[0] }.csvRow, "1005000.0,0.1,0.3,0.2,1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0\n")
+    }
+
+    /// The 1207 crash was in `start()` (closure written inside the @MainActor method). This runs the real path with a
+    /// manager that calls the handler on the queue it was given, as CoreMotion does.
+    @MainActor func testStartDeliversSamplesOnItsOwnQueueWithoutTrapping() async throws {
+        let manager = FakeManager()
+        let r = TremorRecorder(manager: manager)
+        r.start()
+        XCTAssertTrue(r.isRecording)
+        try await Task.sleep(for: .milliseconds(300))
+        r.stop()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(r.isRecording)
+        XCTAssertEqual(r.sampleCount, 5)
+        XCTAssertTrue(r.hasSamples)
+        XCTAssertNotEqual(manager.handlerQueue, OperationQueue.main)
+        r.deleteAll()
+        XCTAssertEqual(r.sampleCount, 0)
+    }
+
+    @MainActor func testUnavailableSensorDoesNotStart() {
+        let manager = FakeManager(); manager.available = false
+        let r = TremorRecorder(manager: manager)
+        r.start()
+        XCTAssertFalse(r.isRecording)
+        XCTAssertTrue(r.unavailable)
+    }
+
+    @MainActor func testSilentSensorStopsWithNoDataFlag() async throws {
+        let manager = FakeManager(); manager.deliver = false
+        let r = TremorRecorder(manager: manager)
+        r.noDataTimeout = 0.4; r.refreshInterval = .milliseconds(100)
+        r.start()
+        try await Task.sleep(for: .milliseconds(1200))
+        XCTAssertFalse(r.isRecording)
+        XCTAssertTrue(r.noData)
+        r.acknowledgeNoData()
+        XCTAssertFalse(r.noData)
+    }
+
+    @MainActor func testTwoExportsInTheSameMinuteDoNotCollide() throws {
+        let r = TremorRecorder(manager: FakeManager())
+        let a = try r.makeCSVFile(now: Date(timeIntervalSince1970: 1000))
+        let b = try r.makeCSVFile(now: Date(timeIntervalSince1970: 1030))
+        XCTAssertNotEqual(a, b)
+        TremorRecorder.removeExport(a); TremorRecorder.removeExport(b)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: a.path))
     }
 }

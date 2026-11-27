@@ -12,7 +12,10 @@ struct RecordView: View {
     @State private var showMemoryWarning = false
     @State private var confirmDelete = false
     @State private var exportItem: ExportItem?
+    @State private var lastExportURL: URL?
     @State private var exportFailed = false
+    @State private var actionsPending = false   // a recording was stopped by the system (background, tab change): ask what to do on return
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -58,8 +61,16 @@ struct RecordView: View {
         }
         .onAppear {
             if !researchNoticeShown { researchNoticeShown = true; showResearchNotice = true }
+            else if actionsPending { actionsPending = false; showActions = true }
         }
-        .onDisappear { recorder.stop() }
+        .onDisappear { if recorder.isRecording { recorder.stop(); actionsPending = true } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background, recorder.isRecording { recorder.stop(); actionsPending = true }
+            else if phase == .active, actionsPending, !showResearchNotice { actionsPending = false; showActions = true }
+        }
+        .alert("No motion data", isPresented: noDataBinding) {
+            Button("OK", role: .cancel) {}
+        } message: { Text("No data was received from the motion sensor, so the recording was stopped.") }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             if recorder.isRecording { recorder.stop(); showMemoryWarning = true }
         }
@@ -82,7 +93,9 @@ struct RecordView: View {
         .alert("Error", isPresented: $exportFailed) {
             Button("OK", role: .cancel) {}
         } message: { Text("CSV file could not be created.") }
-        .sheet(item: $exportItem) { item in ActivityView(url: item.url).ignoresSafeArea() }
+        .sheet(item: $exportItem, onDismiss: { if let url = lastExportURL { TremorRecorder.removeExport(url); lastExportURL = nil } }) { item in
+            ActivityView(url: item.url).ignoresSafeArea()
+        }
     }
 
     @ViewBuilder private var actionButtons: some View {
@@ -92,12 +105,16 @@ struct RecordView: View {
         Button("Cancel", role: .cancel) {}
     }
 
+    private var noDataBinding: Binding<Bool> {
+        Binding(get: { recorder.noData }, set: { if !$0 { recorder.acknowledgeNoData() } })
+    }
+
     private func toggle() {
         if recorder.isRecording { recorder.stop(); showActions = true } else { recorder.start() }
     }
 
     private func export() {
-        do { exportItem = ExportItem(url: try recorder.makeCSVFile()) } catch { exportFailed = true }
+        do { let url = try recorder.makeCSVFile(); lastExportURL = url; exportItem = ExportItem(url: url) } catch { exportFailed = true }
     }
 }
 
