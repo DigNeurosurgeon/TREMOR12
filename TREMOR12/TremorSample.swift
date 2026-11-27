@@ -3,6 +3,7 @@
 //
 //  One CoreMotion device-motion sample (12 parameters plus a time stamp).
 
+import CoreMotion
 import Foundation
 
 struct TremorSample: Sendable, Equatable {
@@ -21,5 +22,24 @@ struct TremorSample: Sendable, Equatable {
     var csvRow: String {
         let v = [timestamp2001ms, roll, yaw, pitch, rotX, rotY, rotZ, accX, accY, accZ, gravX, gravY, gravZ]
         return v.map { "\($0)" }.joined(separator: ",") + "\n"
+    }
+
+    nonisolated init() {}
+
+    nonisolated init(roll: Double = 0, yaw: Double = 0, pitch: Double = 0, rotX: Double = 0, rotY: Double = 0, rotZ: Double = 0,
+                     accX: Double = 0, accY: Double = 0, accZ: Double = 0, gravX: Double = 0, gravY: Double = 0, gravZ: Double = 0,
+                     timestamp2001ms: Double = 0) {
+        self.roll = roll; self.yaw = yaw; self.pitch = pitch; self.rotX = rotX; self.rotY = rotY; self.rotZ = rotZ
+        self.accX = accX; self.accY = accY; self.accZ = accZ; self.gravX = gravX; self.gravY = gravY; self.gravZ = gravZ
+        self.timestamp2001ms = timestamp2001ms
+    }
+
+    /// `offset` converts CMDeviceMotion.timestamp (seconds since boot) to seconds since 2001.
+    nonisolated init(motion: CMDeviceMotion, offset: Double) {
+        self.init(roll: motion.attitude.roll, yaw: motion.attitude.yaw, pitch: motion.attitude.pitch,
+                  rotX: motion.rotationRate.x, rotY: motion.rotationRate.y, rotZ: motion.rotationRate.z,
+                  accX: motion.userAcceleration.x, accY: motion.userAcceleration.y, accZ: motion.userAcceleration.z,
+                  gravX: motion.gravity.x, gravY: motion.gravity.y, gravZ: motion.gravity.z,
+                  timestamp2001ms: (offset + motion.timestamp) * 1000)
     }
 }

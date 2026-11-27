@@ -15,7 +15,7 @@ struct InfoView: View {
                 }
                 Section("Maastricht DBS team") {
                     ForEach(["Prof. Yasin Temel, MD, PhD", "Linda Ackermans, MD, PhD", "Pieter Kubben, MD, PhD", "Mark Kuijf, MD, PhD",
-                             "Maayke Oosterloo, MD, PhD", "Albert Leentjens, MD, PhD", "Annelien Duits, PhD", "Nicole Bakker"], id: \.self) { Text($0) }
+                             "Maayke Oosterloo, MD, PhD", "Albert Leentjens, MD, PhD", "Annelien Duits, PhD", "Mark Janssen, MD, PhD"], id: \.self) { Text($0) }
                 }
                 Section("Design & development") { Text("Pieter Kubben, MD, PhD") }
                 Section("Contact") {

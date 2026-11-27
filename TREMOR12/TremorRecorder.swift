@@ -13,7 +13,7 @@ final class TremorRecorder {
     private(set) var unavailable = false
 
     private let manager = CMMotionManager()
-    private let store = OSAllocatedUnfairLock(initialState: [TremorSample]())
+    let store = TremorRecorder.makeStore()
     private let queue: OperationQueue = {
         let q = OperationQueue()
         q.name = "TREMOR12.motion"
@@ -28,18 +28,8 @@ final class TremorRecorder {
         unavailable = false
         // CMDeviceMotion.timestamp counts seconds since boot; convert to seconds since 2001 as in earlier versions.
         let offset = Date().timeIntervalSinceReferenceDate - ProcessInfo.processInfo.systemUptime
-        let store = self.store
         manager.deviceMotionUpdateInterval = 1.0 / 100.0
-        manager.startDeviceMotionUpdates(to: queue) { motion, _ in
-            guard let motion else { return }
-            let sample = TremorSample(
-                roll: motion.attitude.roll, yaw: motion.attitude.yaw, pitch: motion.attitude.pitch,
-                rotX: motion.rotationRate.x, rotY: motion.rotationRate.y, rotZ: motion.rotationRate.z,
-                accX: motion.userAcceleration.x, accY: motion.userAcceleration.y, accZ: motion.userAcceleration.z,
-                gravX: motion.gravity.x, gravY: motion.gravity.y, gravZ: motion.gravity.z,
-                timestamp2001ms: (offset + motion.timestamp) * 1000)
-            store.withLock { $0.append(sample) }
-        }
+        manager.startDeviceMotionUpdates(to: queue, withHandler: Self.makeHandler(store: store, offset: offset))
         isRecording = true
         UIApplication.shared.isIdleTimerDisabled = true   // a locked screen would stop the recording
         refreshTask = Task { [weak self] in
@@ -49,6 +39,19 @@ final class TremorRecorder {
             }
         }
     }
+
+    /// The handler runs on `queue`, not on the main actor. It must be created in a NONISOLATED context: a closure written
+    /// inside this @MainActor class would inherit main-actor isolation and Swift 6 traps when CoreMotion calls it on the
+    /// background queue (crash on the first sample; the simulator delivers no motion data, so tests did not show it).
+    nonisolated static func makeHandler(store: OSAllocatedUnfairLock<[TremorSample]>, offset: Double) -> CMDeviceMotionHandler {
+        return { motion, _ in
+            guard let motion else { return }
+            let sample = TremorSample(motion: motion, offset: offset)
+            store.withLock { $0.append(sample) }
+        }
+    }
+
+    nonisolated static func makeStore() -> OSAllocatedUnfairLock<[TremorSample]> { OSAllocatedUnfairLock(initialState: []) }
 
     func stop() {
         guard isRecording else { return }
