@@ -15,12 +15,12 @@ struct InfoView: View {
                 }
                 Section("Maastricht DBS team") {
                     ForEach(["Prof. Yasin Temel, MD, PhD", "Linda Ackermans, MD, PhD", "Pieter Kubben, MD, PhD", "Mark Kuijf, MD, PhD",
-                             "Maayke Oosterloo, MD, PhD", "Albert Leentjens, MD, PhD", "Annelien Duits, PhD", "Mark Janssen, MD, PhD"], id: \.self) { Text($0) }
+                             "Maayke Oosterloo, MD, PhD", "Albert Leentjens, MD, PhD", "Annelien Duits, PhD", "Mark Janssen, MD, PhD", "Sven Ermans, MSc"], id: \.self) { Text($0) }
                 }
                 Section("Design & development") { Text("Pieter Kubben, MD, PhD") }
                 Section("Contact") {
-                    Link("Website", destination: URL(string: "https://dign.eu")!)
-                    Link("Email", destination: URL(string: "mailto:pieter@kubben.nl")!)
+                    Link("Source code (GitHub)", destination: URL(string: "https://github.com/DigNeurosurgeon/TREMOR12")!)
+                    Link("Email", destination: URL(string: "mailto:pieter.kubben@maastrichtuniversity.nl")!)
                 }
                 Section {
                     Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
