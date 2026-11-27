@@ -14,12 +14,6 @@ final class TremorRecorder {
 
     private let manager = CMMotionManager()
     let store = TremorRecorder.makeStore()
-    private let queue: OperationQueue = {
-        let q = OperationQueue()
-        q.name = "TREMOR12.motion"
-        q.maxConcurrentOperationCount = 1
-        return q
-    }()
     private var refreshTask: Task<Void, Never>?
 
     func start() {
@@ -29,7 +23,8 @@ final class TremorRecorder {
         // CMDeviceMotion.timestamp counts seconds since boot; convert to seconds since 2001 as in earlier versions.
         let offset = Date().timeIntervalSinceReferenceDate - ProcessInfo.processInfo.systemUptime
         manager.deviceMotionUpdateInterval = 1.0 / 100.0
-        manager.startDeviceMotionUpdates(to: queue, withHandler: Self.makeHandler(store: store, offset: offset))
+        // Delivered on the main queue (100 Hz of small appends is cheap): no threading assumption left that could trap on a device.
+        manager.startDeviceMotionUpdates(to: .main, withHandler: Self.makeHandler(store: store, offset: offset))
         isRecording = true
         UIApplication.shared.isIdleTimerDisabled = true   // a locked screen would stop the recording
         refreshTask = Task { [weak self] in
